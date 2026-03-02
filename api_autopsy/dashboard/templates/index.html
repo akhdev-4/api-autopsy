@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Autopsy — Performance Dashboard</title>
+    <style>
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-card-hover: #1a2745;
+            --text-primary: #e8e8f0;
+            --text-secondary: #a0a0b8;
+            --text-muted: #6b6b80;
+            --accent: #6c63ff;
+            --accent-glow: rgba(108, 99, 255, 0.3);
+            --success: #00c9a7;
+            --warning: #ffc107;
+            --danger: #ff6b6b;
+            --info: #4dabf7;
+            --border: rgba(255, 255, 255, 0.06);
+            --shadow: 0 8px 32px rgba(0,0,0,0.3);
+            --radius: 12px;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        [data-theme="light"] {
+            --bg-primary: #f4f6fb;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f0f2f8;
+            --text-primary: #1a1a2e;
+            --text-secondary: #555568;
+            --text-muted: #8888a0;
+            --border: rgba(0, 0, 0, 0.08);
+            --shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+        }
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .logo {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .logo-icon { font-size: 24px; }
+        .badge {
+            background: var(--accent);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 10px;
+            letter-spacing: 0.5px;
+        }
+        .theme-toggle {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .theme-toggle:hover { border-color: var(--accent); }
+
+        /* Main layout */
+        .main { max-width: 1440px; margin: 0 auto; padding: 24px 32px; }
+
+        /* Stats grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px 24px;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent), #a78bfa);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+        .stat-card:hover::before { opacity: 1; }
+        .stat-label {
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+        .stat-sub {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            padding: 4px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            width: fit-content;
+        }
+        .tab {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: var(--font);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab:hover { color: var(--text-primary); }
+        .tab.active {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 2px 8px var(--accent-glow);
+        }
+
+        /* Panels */
+        .panel { display: none; }
+        .panel.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Table */
+        .table-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th {
+            background: var(--bg-secondary);
+            padding: 14px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        th:hover { color: var(--accent); }
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        tr:hover td { background: var(--bg-card-hover); }
+        tr:last-child td { border-bottom: none; }
+
+        /* Score badge */
+        .score {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 48px;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 14px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .score-excellent { background: rgba(0,201,167,0.15); color: var(--success); }
+        .score-good { background: rgba(77,171,247,0.15); color: var(--info); }
+        .score-warning { background: rgba(255,193,7,0.15); color: var(--warning); }
+        .score-danger { background: rgba(255,107,107,0.15); color: var(--danger); }
+
+        /* Method badge */
+        .method {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
+        }
+        .method-GET { background: rgba(0,201,167,0.15); color: var(--success); }
+        .method-POST { background: rgba(77,171,247,0.15); color: var(--info); }
+        .method-PUT { background: rgba(255,193,7,0.15); color: var(--warning); }
+        .method-DELETE { background: rgba(255,107,107,0.15); color: var(--danger); }
+        .method-PATCH { background: rgba(168,139,250,0.15); color: #a78bfa; }
+
+        /* Heatmap */
+        .heatmap-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+        }
+        .heatmap-grid {
+            display: grid;
+            grid-template-columns: repeat(24, 1fr);
+            gap: 3px;
+        }
+        .heatmap-cell {
+            aspect-ratio: 1;
+            border-radius: 4px;
+            transition: transform 0.2s;
+            position: relative;
+            min-height: 28px;
+        }
+        .heatmap-cell:hover { transform: scale(1.3); z-index: 10; }
+        .heatmap-labels {
+            display: grid;
+            grid-template-columns: repeat(24, 1fr);
+            gap: 3px;
+            margin-top: 6px;
+        }
+        .heatmap-label {
+            text-align: center;
+            font-size: 10px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        /* Findings */
+        .finding {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--text-muted);
+            transition: all 0.2s;
+        }
+        .finding:hover { box-shadow: var(--shadow); }
+        .finding-critical { border-left-color: var(--danger); }
+        .finding-warning { border-left-color: var(--warning); }
+        .finding-info { border-left-color: var(--info); }
+        .finding-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+        .finding-severity {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .finding-severity-critical { background: rgba(255,107,107,0.15); color: var(--danger); }
+        .finding-severity-warning { background: rgba(255,193,7,0.15); color: var(--warning); }
+        .finding-severity-info { background: rgba(77,171,247,0.15); color: var(--info); }
+        .finding-message { font-size: 14px; font-weight: 500; }
+        .finding-rec {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            padding-left: 16px;
+            border-left: 2px solid var(--border);
+        }
+
+        /* Timeline chart */
+        .chart-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .chart-canvas { width: 100%; height: 200px; }
+        .chart-bars {
+            display: flex;
+            align-items: flex-end;
+            height: 180px;
+            gap: 2px;
+            padding-top: 20px;
+        }
+        .chart-bar {
+            flex: 1;
+            min-width: 4px;
+            background: linear-gradient(to top, var(--accent), #a78bfa);
+            border-radius: 3px 3px 0 0;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .chart-bar:hover {
+            opacity: 0.8;
+            transform: scaleY(1.02);
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .text-muted { color: var(--text-muted); }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+        .empty-state-icon { font-size: 48px; margin-bottom: 16px; }
+        .empty-state-msg { font-size: 16px; max-width: 400px; margin: 0 auto; }
+        .refresh-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-family: var(--font);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .refresh-btn:hover { box-shadow: 0 4px 16px var(--accent-glow); transform: translateY(-1px); }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <span class="logo-icon">🔬</span>
+            <span class="logo">API Autopsy</span>
+            <span class="badge">LIVE</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;">
+            <button class="refresh-btn" onclick="refreshData()">↻ Refresh</button>
+            <button class="theme-toggle" onclick="toggleTheme()">◑ Theme</button>
+        </div>
+    </div>
+
+    <div class="main">
+        <!-- Stats -->
+        <div class="stats-grid" id="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Endpoints</div>
+                <div class="stat-value" id="stat-endpoints">—</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg. Score</div>
+                <div class="stat-value" id="stat-avg-score">—</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg. Latency</div>
+                <div class="stat-value" id="stat-avg-latency">—</div>
+                <div class="stat-sub" id="stat-max-latency"></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg. Queries</div>
+                <div class="stat-value" id="stat-avg-queries">—</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Requests</div>
+                <div class="stat-value" id="stat-total-reqs">—</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="showPanel('endpoints')" id="tab-endpoints">Endpoints</button>
+            <button class="tab" onclick="showPanel('timeline')" id="tab-timeline">Timeline</button>
+            <button class="tab" onclick="showPanel('heatmap')" id="tab-heatmap">Heatmap</button>
+            <button class="tab" onclick="showPanel('findings')" id="tab-findings">Findings</button>
+        </div>
+
+        <!-- Endpoints Panel -->
+        <div class="panel active" id="panel-endpoints">
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable('method')">Method</th>
+                            <th onclick="sortTable('endpoint')">Endpoint</th>
+                            <th onclick="sortTable('avg_score')">Score</th>
+                            <th onclick="sortTable('avg_duration_ms')">Avg Latency</th>
+                            <th onclick="sortTable('max_duration_ms')">P99 Latency</th>
+                            <th onclick="sortTable('avg_queries')">Avg Queries</th>
+                            <th onclick="sortTable('request_count')">Requests</th>
+                            <th onclick="sortTable('requests_with_duplicates')">Dups</th>
+                        </tr>
+                    </thead>
+                    <tbody id="endpoints-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Timeline Panel -->
+        <div class="panel" id="panel-timeline">
+            <div class="chart-container">
+                <div class="flex-between" style="margin-bottom:16px;">
+                    <span class="section-title">Performance Timeline</span>
+                    <span class="text-muted mono" style="font-size:12px;">Last 24h • 5min buckets</span>
+                </div>
+                <div class="chart-bars" id="timeline-chart"></div>
+            </div>
+        </div>
+
+        <!-- Heatmap Panel -->
+        <div class="panel" id="panel-heatmap">
+            <div class="heatmap-container">
+                <div class="section-title">Slow Endpoint Heatmap (by hour)</div>
+                <div class="heatmap-grid" id="heatmap-grid"></div>
+                <div class="heatmap-labels" id="heatmap-labels"></div>
+            </div>
+        </div>
+
+        <!-- Findings Panel -->
+        <div class="panel" id="panel-findings">
+            <div class="section-title" style="margin-bottom:16px;">Analysis Findings</div>
+            <div id="findings-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_PREFIX = '{{API_PREFIX}}';
+        let endpointsData = [];
+        let timelineData = [];
+        let requestsData = [];
+        let currentSort = { key: 'avg_score', asc: true };
+
+        // Theme
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('autopsy-theme', html.dataset.theme);
+        }
+        (function() {
+            const saved = localStorage.getItem('autopsy-theme');
+            if (saved) document.documentElement.dataset.theme = saved;
+        })();
+
+        // Tabs
+        function showPanel(name) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('panel-' + name).classList.add('active');
+            document.getElementById('tab-' + name).classList.add('active');
+        }
+
+        // Score helpers
+        function scoreClass(score) {
+            if (score >= 80) return 'score-excellent';
+            if (score >= 60) return 'score-good';
+            if (score >= 40) return 'score-warning';
+            return 'score-danger';
+        }
+
+        // Format ms
+        function fmtMs(ms) {
+            if (ms == null || ms < 0) return '—';
+            if (ms < 1) return '<1ms';
+            if (ms > 1000) return (ms / 1000).toFixed(1) + 's';
+            return Math.round(ms) + 'ms';
+        }
+
+        // Sorting
+        function sortTable(key) {
+            if (currentSort.key === key) {
+                currentSort.asc = !currentSort.asc;
+            } else {
+                currentSort = { key, asc: true };
+            }
+            renderEndpoints();
+        }
+
+        // Render endpoints
+        function renderEndpoints() {
+            const tbody = document.getElementById('endpoints-tbody');
+            if (!endpointsData.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-msg">No endpoint data yet. Make some API requests first.</div></td></tr>';
+                return;
+            }
+            const sorted = [...endpointsData].sort((a, b) => {
+                let va = a[currentSort.key] ?? 0, vb = b[currentSort.key] ?? 0;
+                if (typeof va === 'string') { va = va.toLowerCase(); vb = (vb || '').toLowerCase(); }
+                return currentSort.asc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+            });
+            tbody.innerHTML = sorted.map(e => `
+                <tr>
+                    <td><span class="method method-${e.method}">${e.method}</span></td>
+                    <td class="mono" style="font-size:13px;">${e.endpoint}</td>
+                    <td><span class="score ${scoreClass(e.avg_score)}">${e.avg_score != null ? Math.round(e.avg_score) : '—'}</span></td>
+                    <td class="mono">${fmtMs(e.avg_duration_ms)}</td>
+                    <td class="mono">${fmtMs(e.max_duration_ms)}</td>
+                    <td class="mono">${e.avg_queries != null ? e.avg_queries.toFixed(1) : '—'}</td>
+                    <td class="mono">${e.request_count ?? '—'}</td>
+                    <td class="mono" style="color:${e.requests_with_duplicates > 0 ? 'var(--warning)' : 'var(--text-muted)'}">${e.requests_with_duplicates ?? 0}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Render timeline
+        function renderTimeline() {
+            const container = document.getElementById('timeline-chart');
+            if (!timelineData.length) {
+                container.innerHTML = '<div class="empty-state" style="width:100%;padding:40px;"><div class="empty-state-icon">📈</div><div class="empty-state-msg">No timeline data yet.</div></div>';
+                return;
+            }
+            const maxDuration = Math.max(...timelineData.map(t => t.avg_duration || 0), 1);
+            container.innerHTML = timelineData.map(t => {
+                const h = Math.max(4, (t.avg_duration / maxDuration) * 160);
+                const score = t.avg_score != null ? Math.round(t.avg_score) : '?';
+                const color = t.avg_score >= 80 ? 'var(--success)' : t.avg_score >= 60 ? 'var(--info)' : t.avg_score >= 40 ? 'var(--warning)' : 'var(--danger)';
+                return `<div class="chart-bar" style="height:${h}px;background:linear-gradient(to top,${color},${color}88);" title="Avg: ${fmtMs(t.avg_duration)} | Score: ${score} | Reqs: ${t.request_count}"></div>`;
+            }).join('');
+        }
+
+        // Render heatmap
+        function renderHeatmap() {
+            const grid = document.getElementById('heatmap-grid');
+            const labels = document.getElementById('heatmap-labels');
+            // Group data by hour
+            const hourData = new Array(24).fill(null).map(() => ({ total: 0, count: 0 }));
+            timelineData.forEach(t => {
+                const date = new Date(t.bucket * 1000);
+                const hour = date.getHours();
+                hourData[hour].total += t.avg_duration || 0;
+                hourData[hour].count += 1;
+            });
+            const maxAvg = Math.max(...hourData.map(h => h.count ? h.total / h.count : 0), 1);
+            grid.innerHTML = hourData.map((h, i) => {
+                const avg = h.count ? h.total / h.count : 0;
+                const intensity = avg / maxAvg;
+                const r = Math.round(107 + 148 * intensity);
+                const g = Math.round(99 - 60 * intensity);
+                const b = Math.round(255 - 148 * intensity);
+                const bg = h.count ? `rgba(${r},${g},${b},${0.3 + 0.7 * intensity})` : 'var(--bg-secondary)';
+                return `<div class="heatmap-cell" style="background:${bg};" title="Hour ${i}:00 — Avg: ${fmtMs(avg)} (${h.count} samples)"></div>`;
+            }).join('');
+            labels.innerHTML = Array.from({length: 24}, (_, i) => `<span class="heatmap-label">${i}</span>`).join('');
+        }
+
+        // Render findings
+        function renderFindings() {
+            const container = document.getElementById('findings-list');
+            const findings = [];
+            requestsData.forEach(req => {
+                if (req.findings && req.findings.length) {
+                    req.findings.forEach(f => {
+                        f._endpoint = req.endpoint;
+                        findings.push(f);
+                    });
+                }
+            });
+            if (!findings.length) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div><div class="empty-state-msg">No performance issues detected. Everything looks great!</div></div>';
+                return;
+            }
+            // Deduplicate
+            const seen = new Set();
+            const unique = findings.filter(f => {
+                const key = f.category + '|' + f.message;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+            unique.sort((a, b) => {
+                const order = { critical: 0, warning: 1, info: 2 };
+                return (order[a.severity] ?? 3) - (order[b.severity] ?? 3);
+            });
+            container.innerHTML = unique.map(f => `
+                <div class="finding finding-${f.severity}">
+                    <div class="finding-header">
+                        <span class="finding-severity finding-severity-${f.severity}">${f.severity}</span>
+                        <span class="finding-message">${f.message}</span>
+                    </div>
+                    ${f.recommendation ? `<div class="finding-rec">💡 ${f.recommendation}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Update stats
+        function updateStats() {
+            if (!endpointsData.length) return;
+            document.getElementById('stat-endpoints').textContent = endpointsData.length;
+            const avgScore = endpointsData.reduce((s, e) => s + (e.avg_score || 0), 0) / endpointsData.length;
+            const el = document.getElementById('stat-avg-score');
+            el.textContent = Math.round(avgScore);
+            el.style.color = avgScore >= 80 ? 'var(--success)' : avgScore >= 60 ? 'var(--info)' : avgScore >= 40 ? 'var(--warning)' : 'var(--danger)';
+            const avgLatency = endpointsData.reduce((s, e) => s + (e.avg_duration_ms || 0), 0) / endpointsData.length;
+            document.getElementById('stat-avg-latency').textContent = fmtMs(avgLatency);
+            const maxLat = Math.max(...endpointsData.map(e => e.max_duration_ms || 0));
+            document.getElementById('stat-max-latency').textContent = `Peak: ${fmtMs(maxLat)}`;
+            const avgQ = endpointsData.reduce((s, e) => s + (e.avg_queries || 0), 0) / endpointsData.length;
+            document.getElementById('stat-avg-queries').textContent = avgQ.toFixed(1);
+            const totalReqs = endpointsData.reduce((s, e) => s + (e.request_count || 0), 0);
+            document.getElementById('stat-total-reqs').textContent = totalReqs.toLocaleString();
+        }
+
+        // Fetch data
+        async function refreshData() {
+            try {
+                const [epRes, tlRes, rqRes] = await Promise.all([
+                    fetch(API_PREFIX + '/api/endpoints'),
+                    fetch(API_PREFIX + '/api/timeline'),
+                    fetch(API_PREFIX + '/api/requests'),
+                ]);
+                const epData = await epRes.json();
+                const tlData = await tlRes.json();
+                const rqData = await rqRes.json();
+                endpointsData = epData.endpoints || [];
+                timelineData = tlData.timeline || [];
+                requestsData = rqData.requests || [];
+                updateStats();
+                renderEndpoints();
+                renderTimeline();
+                renderHeatmap();
+                renderFindings();
+            } catch (e) {
+                console.error('API Autopsy: Error fetching dashboard data', e);
+            }
+        }
+
+        // Initial load
+        refreshData();
+        // Auto-refresh every 30 seconds
+        setInterval(refreshData, 30000);
+    </script>
+</body>
+</html>

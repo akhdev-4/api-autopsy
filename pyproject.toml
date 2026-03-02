@@ -1,0 +1,76 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "api-autopsy"
+version = "0.1.0"
+description = "Production-grade API performance analysis platform for Django and FastAPI"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "API Autopsy Contributors"},
+]
+keywords = ["api", "performance", "profiling", "django", "fastapi", "apm"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Django",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Monitoring",
+]
+
+dependencies = []
+
+[project.optional-dependencies]
+django = ["django>=3.2"]
+fastapi = ["fastapi>=0.68.0", "starlette>=0.14.0"]
+postgres = ["asyncpg>=0.27.0"]
+redis = ["redis>=4.0.0"]
+all = [
+    "django>=3.2",
+    "fastapi>=0.68.0",
+    "starlette>=0.14.0",
+    "asyncpg>=0.27.0",
+    "redis>=4.0.0",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.0",
+    "httpx>=0.24.0",
+    "aiosqlite>=0.19.0",
+]
+
+[project.scripts]
+api-autopsy = "api_autopsy.cli.main:cli"
+
+[project.entry-points."api_autopsy.plugins"]
+
+[project.urls]
+Homepage = "https://github.com/api-autopsy/api-autopsy"
+Documentation = "https://api-autopsy.readthedocs.io"
+Repository = "https://github.com/api-autopsy/api-autopsy"
+Issues = "https://github.com/api-autopsy/api-autopsy/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["api_autopsy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "api_autopsy/",
+    "README.md",
+    "pyproject.toml",
+]
